@@ -40,6 +40,26 @@ export function formatEnergy(kwh: number | null | undefined): string {
   return `${kwh.toFixed(2)} kWh`;
 }
 
+export function formatCurrency(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined) {
+    return "N/A";
+  }
+
+  return new Intl.NumberFormat("uk-UA", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+export function formatMassKg(value: number | null | undefined): string {
+  if (value === null || value === undefined) {
+    return "N/A";
+  }
+
+  return `${value.toFixed(2)} kg`;
+}
+
 export function formatPercent(value: number | null | undefined): string {
   if (value === null || value === undefined) {
     return "N/A";

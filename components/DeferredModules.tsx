@@ -1,48 +1,10 @@
 import { Battery, CarFront, Coins, Factory, Leaf, TowerControl } from "lucide-react";
 import { SiteSnapshot } from "@/lib/types";
+import { formatCurrency, formatMassKg, formatPercent, formatPower } from "@/lib/utils";
 
 interface Props {
   site: SiteSnapshot;
 }
-
-const moduleCards = (site: SiteSnapshot) => [
-  {
-    label: "Savings",
-    icon: Coins,
-    state: site.deferred.savings,
-    description: "Available after tariff schedules and import/export metering are configured.",
-  },
-  {
-    label: "CO2 Reduction",
-    icon: Leaf,
-    state: site.deferred.co2Reduction,
-    description: "Available once production and site import/export accounting are enabled.",
-  },
-  {
-    label: "Grid Import / Export",
-    icon: TowerControl,
-    state: site.deferred.gridImportExport,
-    description: "Requires a site or utility meter to measure import and export flows.",
-  },
-  {
-    label: "Home Load",
-    icon: Factory,
-    state: site.deferred.homeLoad,
-    description: "Requires plant output and grid metering to derive on-site consumption.",
-  },
-  {
-    label: "Battery SOC / Power",
-    icon: Battery,
-    state: site.deferred.battery,
-    description: "Requires battery telemetry for state of charge, charge power, and discharge power.",
-  },
-  {
-    label: "EV Charger Flow",
-    icon: CarFront,
-    state: site.deferred.evCharger,
-    description: "Requires charger telemetry and charging-session energy data.",
-  },
-];
 
 const stateClass = {
   available: "border-emerald-200 bg-emerald-50 text-emerald-800",
@@ -56,20 +18,100 @@ const stateLabel = {
   not_connected: "Awaiting telemetry",
 };
 
+function gridSummary(site: SiteSnapshot): string {
+  if (site.gridExportPower && site.gridExportPower > 0) {
+    return `Exporting ${formatPower(site.gridExportPower)}`;
+  }
+
+  if (site.gridImportPower && site.gridImportPower > 0) {
+    return `Importing ${formatPower(site.gridImportPower)}`;
+  }
+
+  if (site.gridImportPower === 0 && site.gridExportPower === 0) {
+    return "Balanced with grid";
+  }
+
+  return "N/A";
+}
+
+function batterySummary(site: SiteSnapshot): string {
+  if (site.batteryPower === null || site.batteryPower === undefined) {
+    return "Power unavailable";
+  }
+
+  if (site.batteryPower > 0) {
+    return `Discharging at ${formatPower(site.batteryPower)}`;
+  }
+
+  if (site.batteryPower < 0) {
+    return `Charging at ${formatPower(Math.abs(site.batteryPower))}`;
+  }
+
+  return "Battery idle";
+}
+
+const moduleCards = (site: SiteSnapshot) => [
+  {
+    label: "Savings",
+    icon: Coins,
+    state: site.deferred.savings,
+    value: formatCurrency(site.moneySaved),
+    description: site.deferred.savings.note,
+  },
+  {
+    label: "CO2 Reduction",
+    icon: Leaf,
+    state: site.deferred.co2Reduction,
+    value: formatMassKg(site.co2ReducedKg),
+    description: site.deferred.co2Reduction.note,
+  },
+  {
+    label: "Grid Import / Export",
+    icon: TowerControl,
+    state: site.deferred.gridImportExport,
+    value: gridSummary(site),
+    description: site.deferred.gridImportExport.note,
+  },
+  {
+    label: "Home Load",
+    icon: Factory,
+    state: site.deferred.homeLoad,
+    value: formatPower(site.homeLoadPower),
+    description: site.deferred.homeLoad.note,
+  },
+  {
+    label: "Battery SOC / Power",
+    icon: Battery,
+    state: site.deferred.battery,
+    value: formatPercent(site.batterySoc),
+    description:
+      site.deferred.battery.status === "available"
+        ? batterySummary(site)
+        : site.deferred.battery.note,
+  },
+  {
+    label: "EV Charger Flow",
+    icon: CarFront,
+    state: site.deferred.evCharger,
+    value: "N/A",
+    description: site.deferred.evCharger.note,
+  },
+];
+
 export default function DeferredModules({ site }: Props) {
   return (
-    <section className="rounded-[28px] border border-white/60 bg-white/85 p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)]">
+    <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sky-700">
             Energy Services
           </p>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
-            Additional modules
+            Site energy services
           </h2>
         </div>
         <p className="max-w-xl text-sm text-slate-600">
-          These services become available as metering and asset integrations are added to the plant.
+          Live metering, storage, and derived analytics are shown here as they become available.
         </p>
       </div>
 
@@ -79,7 +121,7 @@ export default function DeferredModules({ site }: Props) {
           return (
             <article
               key={module.label}
-              className={`rounded-[24px] border p-5 ${stateClass[module.state.status]}`}
+              className={`rounded-xl border p-5 ${stateClass[module.state.status]}`}
             >
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -92,7 +134,11 @@ export default function DeferredModules({ site }: Props) {
                   <Icon className="h-5 w-5" />
                 </div>
               </div>
-              <p className="mt-4 text-sm opacity-90">{module.description}</p>
+
+              <div className="mt-5 text-2xl font-semibold tracking-tight">
+                {module.value}
+              </div>
+              <p className="mt-3 text-sm opacity-90">{module.description}</p>
             </article>
           );
         })}

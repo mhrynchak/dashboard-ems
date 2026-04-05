@@ -29,7 +29,7 @@ export default function SiteHistoryChart({ history }: Props) {
   const data = chartData(history);
 
   return (
-    <section className="rounded-[28px] border border-white/60 bg-white/85 p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)]">
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sky-700">
@@ -45,7 +45,7 @@ export default function SiteHistoryChart({ history }: Props) {
       </div>
 
       {data.length > 0 ? (
-        <div className="h-[360px]">
+        <div className="h-[360px] min-w-0">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data}>
               <defs>
@@ -102,7 +102,7 @@ export default function SiteHistoryChart({ history }: Props) {
           </ResponsiveContainer>
         </div>
       ) : (
-        <div className="flex h-[360px] items-center justify-center rounded-[24px] border border-dashed border-slate-300 bg-slate-50/70 text-slate-500">
+        <div className="flex h-[360px] items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50/70 text-slate-500">
           No production history is available yet.
         </div>
       )}

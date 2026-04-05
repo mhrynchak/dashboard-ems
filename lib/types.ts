@@ -33,6 +33,13 @@ export interface SiteSnapshot {
   totalDevices: number;
   alarmCount: number;
   dailyYieldKwh: number;
+  gridImportPower: number | null;
+  gridExportPower: number | null;
+  homeLoadPower: number | null;
+  batteryPower: number | null;
+  batterySoc: number | null;
+  moneySaved: number | null;
+  co2ReducedKg: number | null;
   efficiency: number | null;
   capabilities: PlantCapabilities;
   deferred: {
@@ -61,6 +68,9 @@ export interface DeviceSnapshot {
   acVoltage: number | null;
   acCurrent: number | null;
   acPower: number | null;
+  meterActivePower: number | null;
+  batterySoc: number | null;
+  batteryPower: number | null;
   errorCode: string | null;
   dailyYieldKwh: number | null;
   lastPeriodAvgPower: number | null;

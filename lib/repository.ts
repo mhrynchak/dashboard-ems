@@ -11,14 +11,17 @@ import {
 
 type MemoryStore = DashboardPayload;
 
-const TELEMETRY_STALE_MS = 60 * 1000;
+const TELEMETRY_STALE_MS = 15 * 1000;
 
 const globalStore = globalThis as typeof globalThis & {
   dashboardMemory?: MemoryStore;
 };
 
 function cloneSeed(): MemoryStore {
-  return structuredClone(seedDashboardPayload);
+  return {
+    ...structuredClone(seedDashboardPayload),
+    history: [],
+  };
 }
 
 function getMemoryStore(): MemoryStore {
@@ -61,6 +64,9 @@ function withFreshnessFallback(
       ? {
           ...device,
           status: "offline" as const,
+          meterActivePower: null,
+          batterySoc: null,
+          batteryPower: null,
         }
       : device
   );
@@ -120,17 +126,25 @@ function withFreshnessFallback(
   const activeDevices = derivedDevices.filter(
     (device) => device.status === "online" || device.status === "warning"
   ).length;
-  const totalDevices = derivedDevices.length || site.totalDevices;
+  const totalDevices = derivedDevices.length;
   const siteIsStale = isTelemetryStale(site.recordedAt, now);
 
   const derivedSite: SiteSnapshot = {
     ...site,
-    totalAcPower: siteIsStale ? 0 : site.totalAcPower,
-    totalDcPower: siteIsStale ? 0 : site.totalDcPower,
-    avgDcVoltage: siteIsStale ? null : site.avgDcVoltage,
-    avgAcVoltage: siteIsStale ? null : site.avgAcVoltage,
-    totalAcCurrent: siteIsStale ? null : site.totalAcCurrent,
-    efficiency: siteIsStale ? null : site.efficiency,
+    totalAcPower: site.totalAcPower,
+    totalDcPower: site.totalDcPower,
+    avgDcVoltage: site.avgDcVoltage,
+    avgAcVoltage: site.avgAcVoltage,
+    totalAcCurrent: site.totalAcCurrent,
+    gridImportPower: site.gridImportPower,
+    gridExportPower: site.gridExportPower,
+    homeLoadPower: site.homeLoadPower,
+    batteryPower: site.batteryPower,
+    batterySoc: site.batterySoc,
+    // Keep day-level derived analytics visible even if live telemetry goes stale.
+    moneySaved: site.moneySaved,
+    co2ReducedKg: site.co2ReducedKg,
+    efficiency: site.efficiency,
     activeDevices,
     totalDevices,
     alarmCount: siteIsStale
@@ -197,7 +211,7 @@ export async function getDashboardPayload(
 
       return {
         ...derived,
-        history: orderedHistory.length ? orderedHistory : seedDashboardPayload.history,
+        history: orderedHistory,
       };
     },
     () => {
@@ -223,13 +237,47 @@ export async function getDashboardPayload(
 export async function upsertSiteSnapshot(site: SiteSnapshot): Promise<void> {
   await withDatabase(
     async (db) => {
+      const existing =
+        await db
+          .collection<SiteSnapshot>("site_latest")
+          .findOne({ plantId: site.plantId }, { projection: { _id: 0 } });
+
+      const shouldPreserveDerivedAnalytics =
+        !!existing &&
+        site.activeDevices === 0 &&
+        existing.activeDevices > 0 &&
+        (site.moneySaved === null || site.moneySaved === 0) &&
+        (site.co2ReducedKg === null || site.co2ReducedKg === 0) &&
+        ((existing.moneySaved ?? 0) > 0 || (existing.co2ReducedKg ?? 0) > 0);
+
+      const nextSite: SiteSnapshot = shouldPreserveDerivedAnalytics
+        ? {
+            ...site,
+            moneySaved: existing.moneySaved,
+            co2ReducedKg: existing.co2ReducedKg,
+          }
+        : site;
+
       await db
         .collection<SiteSnapshot>("site_latest")
-        .updateOne({ plantId: site.plantId }, { $set: site }, { upsert: true });
+        .updateOne({ plantId: site.plantId }, { $set: nextSite }, { upsert: true });
     },
     () => {
       const store = getMemoryStore();
-      store.site = site;
+      const shouldPreserveDerivedAnalytics =
+        site.activeDevices === 0 &&
+        store.site.activeDevices > 0 &&
+        (site.moneySaved === null || site.moneySaved === 0) &&
+        (site.co2ReducedKg === null || site.co2ReducedKg === 0) &&
+        ((store.site.moneySaved ?? 0) > 0 || (store.site.co2ReducedKg ?? 0) > 0);
+
+      store.site = shouldPreserveDerivedAnalytics
+        ? {
+            ...site,
+            moneySaved: store.site.moneySaved,
+            co2ReducedKg: store.site.co2ReducedKg,
+          }
+        : site;
     }
   );
 }
@@ -254,6 +302,99 @@ export async function upsertDevices(devices: DeviceSnapshot[]): Promise<void> {
         byId.set(device.deviceId, device);
       }
       store.devices = Array.from(byId.values());
+    }
+  );
+}
+
+export async function clearDevicesByIds(
+  plantId: string,
+  deviceIds: string[]
+): Promise<number> {
+  const uniqueDeviceIds = [...new Set(deviceIds.filter(Boolean))];
+  if (!uniqueDeviceIds.length) {
+    return 0;
+  }
+
+  return withDatabase(
+    async (db) => {
+      const siteCollection = db.collection<SiteSnapshot>("site_latest");
+      const existingSite =
+        await siteCollection.findOne({ plantId }, { projection: { _id: 0 } });
+      const deviceResult = await db.collection<DeviceSnapshot>("device_latest").deleteMany({
+        plantId,
+        deviceId: { $in: uniqueDeviceIds },
+      });
+
+      await db.collection<AlertRecord>("alerts").deleteMany({
+        plantId,
+        deviceId: { $in: uniqueDeviceIds },
+      });
+
+      const remainingDevices = await db
+        .collection<DeviceSnapshot>("device_latest")
+        .countDocuments({ plantId });
+
+      if (existingSite && remainingDevices === 0) {
+        await siteCollection.updateOne(
+          { plantId },
+          {
+            $set: {
+              ...existingSite,
+              totalAcPower: 0,
+              totalDcPower: 0,
+              avgDcVoltage: null,
+              avgAcVoltage: null,
+              totalAcCurrent: null,
+              activeDevices: 0,
+              totalDevices: 0,
+              alarmCount: 0,
+              dailyYieldKwh: 0,
+              gridImportPower: null,
+              gridExportPower: null,
+              homeLoadPower: null,
+              batteryPower: null,
+              batterySoc: null,
+              efficiency: null,
+            },
+          }
+        );
+      }
+
+      return deviceResult.deletedCount;
+    },
+    () => {
+      const store = getMemoryStore();
+      const beforeCount = store.devices.length;
+      const toRemove = new Set(uniqueDeviceIds);
+      store.devices = store.devices.filter(
+        (device) => !(device.plantId === plantId && toRemove.has(device.deviceId))
+      );
+      store.alerts = store.alerts.filter(
+        (alert) => !(alert.plantId === plantId && alert.deviceId && toRemove.has(alert.deviceId))
+      );
+
+      if (!store.devices.some((device) => device.plantId === plantId)) {
+        store.site = {
+          ...store.site,
+          totalAcPower: 0,
+          totalDcPower: 0,
+          avgDcVoltage: null,
+          avgAcVoltage: null,
+          totalAcCurrent: null,
+          activeDevices: 0,
+          totalDevices: 0,
+          alarmCount: 0,
+          dailyYieldKwh: 0,
+          gridImportPower: null,
+          gridExportPower: null,
+          homeLoadPower: null,
+          batteryPower: null,
+          batterySoc: null,
+          efficiency: null,
+        };
+      }
+
+      return beforeCount - store.devices.length;
     }
   );
 }

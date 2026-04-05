@@ -25,42 +25,48 @@ const cards = (site: SiteSnapshot) => [
     value: formatPower(site.totalAcPower),
     detail: `${site.activeDevices}/${site.totalDevices} devices online`,
     icon: Zap,
-    tone: "from-sky-500/15 to-sky-500/5 text-sky-900",
+    tone: "border-teal-200 bg-teal-50/70 text-teal-900",
+    iconTone: "bg-teal-500 text-white",
   },
   {
     label: "Total DC Power",
     value: formatPower(site.totalDcPower),
     detail: `Avg DC voltage ${formatVoltage(site.avgDcVoltage)}`,
     icon: SunMedium,
-    tone: "from-amber-500/20 to-amber-500/5 text-amber-900",
+    tone: "border-slate-200 bg-white text-slate-900",
+    iconTone: "bg-amber-100 text-amber-700",
   },
   {
     label: "Conversion Efficiency",
     value: formatPercent(site.efficiency),
     detail: `Avg AC voltage ${formatVoltage(site.avgAcVoltage)}`,
     icon: Activity,
-    tone: "from-emerald-500/20 to-emerald-500/5 text-emerald-900",
+    tone: "border-slate-200 bg-white text-slate-900",
+    iconTone: "bg-emerald-100 text-emerald-700",
   },
   {
     label: "Daily Yield",
     value: formatEnergy(site.dailyYieldKwh),
     detail: `Total AC current ${formatCurrent(site.totalAcCurrent)}`,
     icon: ChartColumn,
-    tone: "from-violet-500/15 to-violet-500/5 text-violet-900",
+    tone: "border-slate-200 bg-white text-slate-900",
+    iconTone: "bg-violet-100 text-violet-700",
   },
   {
     label: "Active Devices",
     value: `${site.activeDevices}`,
     detail: `${site.totalDevices - site.activeDevices} not producing`,
     icon: BatteryCharging,
-    tone: "from-cyan-500/15 to-cyan-500/5 text-cyan-900",
+    tone: "border-slate-200 bg-white text-slate-900",
+    iconTone: "bg-sky-100 text-sky-700",
   },
   {
     label: "Open Alerts",
     value: `${site.alarmCount}`,
     detail: site.alarmCount > 0 ? "Needs operator attention" : "Fleet is stable",
     icon: AlertTriangle,
-    tone: "from-rose-500/20 to-rose-500/5 text-rose-900",
+    tone: "border-slate-200 bg-white text-slate-900",
+    iconTone: "bg-rose-100 text-rose-700",
   },
 ];
 
@@ -72,7 +78,7 @@ export default function OverviewCards({ site }: Props) {
         return (
           <article
             key={card.label}
-            className={`rounded-[24px] border border-white/60 bg-gradient-to-br ${card.tone} p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)]`}
+            className={`rounded-xl border p-5 shadow-sm ${card.tone}`}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -83,7 +89,7 @@ export default function OverviewCards({ site }: Props) {
                   {card.value}
                 </h2>
               </div>
-              <div className="rounded-2xl bg-white/75 p-3 shadow-sm">
+              <div className={`rounded-lg p-3 ${card.iconTone}`}>
                 <Icon className="h-5 w-5" />
               </div>
             </div>

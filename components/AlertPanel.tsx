@@ -1,10 +1,18 @@
-import { AlertTriangle, BellRing, CheckCircle2, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  BellOff,
+  BellRing,
+  CheckCircle2,
+  ShieldCheck,
+} from "lucide-react";
 import { AlertRecord } from "@/lib/types";
 import { formatTimestamp } from "@/lib/utils";
 
 interface Props {
   alerts: AlertRecord[];
   totalOpenAlerts?: number;
+  alertsEnabled?: boolean;
+  onToggleAlerts?: () => void;
 }
 
 const severityClass: Record<AlertRecord["severity"], string> = {
@@ -13,7 +21,12 @@ const severityClass: Record<AlertRecord["severity"], string> = {
   critical: "border-rose-200/80 bg-rose-50/80 text-rose-900",
 };
 
-export default function AlertPanel({ alerts, totalOpenAlerts }: Props) {
+export default function AlertPanel({
+  alerts,
+  totalOpenAlerts,
+  alertsEnabled = true,
+  onToggleAlerts,
+}: Props) {
   const openAlerts = alerts.filter((alert) => alert.state === "open");
   const displayedAlerts = openAlerts.slice(0, 8);
   const criticalCount = openAlerts.filter((alert) => alert.severity === "critical").length;
@@ -23,7 +36,7 @@ export default function AlertPanel({ alerts, totalOpenAlerts }: Props) {
   const totalCount = totalOpenAlerts ?? openAlerts.length;
 
   return (
-    <section className="rounded-[28px] border border-white/60 bg-white/85 p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)] xl:sticky xl:top-6 xl:h-[34rem] xl:self-start">
+    <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm xl:sticky xl:top-6 xl:h-[34rem] xl:self-start">
       <div className="mb-6 flex items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sky-700">
@@ -33,7 +46,22 @@ export default function AlertPanel({ alerts, totalOpenAlerts }: Props) {
             Active alerts
           </h2>
         </div>
-        <BellRing className="h-5 w-5 text-slate-400" />
+        <button
+          type="button"
+          aria-label={alertsEnabled ? "Mute alerts" : "Enable alerts"}
+          onClick={onToggleAlerts}
+          className={`cursor-pointer rounded-full border p-2 transition ${
+            alertsEnabled
+              ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+              : "border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100"
+          }`}
+        >
+          {alertsEnabled ? (
+            <BellRing className="h-4 w-4" />
+          ) : (
+            <BellOff className="h-4 w-4" />
+          )}
+        </button>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-3">
@@ -42,7 +70,7 @@ export default function AlertPanel({ alerts, totalOpenAlerts }: Props) {
         <SummaryCard label="Info" value={infoCount} tone="sky" />
       </div>
 
-      <div className="mt-5 flex items-center justify-between gap-3 rounded-[20px] border border-slate-200 bg-slate-50/80 px-4 py-3 text-sm text-slate-600">
+      <div className="mt-5 flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-slate-400" />
           {totalCount > 0 ? `${totalCount} open issue${totalCount === 1 ? "" : "s"}` : "System stable"}
@@ -59,7 +87,7 @@ export default function AlertPanel({ alerts, totalOpenAlerts }: Props) {
           {displayedAlerts.map((alert) => (
             <article
               key={alert.id}
-              className={`rounded-[22px] border px-4 py-4 ${severityClass[alert.severity]}`}
+              className={`rounded-lg border px-4 py-4 ${severityClass[alert.severity]}`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -79,7 +107,7 @@ export default function AlertPanel({ alerts, totalOpenAlerts }: Props) {
           ))}
 
           {displayedAlerts.length === 0 && (
-            <div className="flex items-center gap-3 rounded-[22px] border border-emerald-200 bg-emerald-50 px-4 py-4 text-emerald-800">
+            <div className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-4 text-emerald-800">
               <CheckCircle2 className="h-4 w-4" />
               No open alerts right now.
             </div>
@@ -106,7 +134,7 @@ function SummaryCard({
   };
 
   return (
-    <div className={`rounded-[20px] border px-4 py-3 ${toneClass[tone]}`}>
+    <div className={`rounded-lg border px-4 py-3 ${toneClass[tone]}`}>
       <div className="text-[11px] font-semibold uppercase tracking-[0.16em] opacity-75">
         {label}
       </div>

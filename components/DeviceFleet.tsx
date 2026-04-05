@@ -3,6 +3,7 @@ import { DeviceSnapshot } from "@/lib/types";
 import {
   formatCurrent,
   formatEnergy,
+  formatPercent,
   formatPower,
   formatShortTime,
   formatVoltage,
@@ -10,6 +11,8 @@ import {
 
 interface Props {
   devices: DeviceSnapshot[];
+  onClearOffline?: () => Promise<void> | void;
+  clearingOffline?: boolean;
 }
 
 const statusMeta = {
@@ -30,13 +33,17 @@ const statusMeta = {
   },
 };
 
-export default function DeviceFleet({ devices }: Props) {
+export default function DeviceFleet({
+  devices,
+  onClearOffline,
+  clearingOffline = false,
+}: Props) {
   const orderedDevices = [...devices].sort((a, b) => {
-    const rank = { online: 0, warning: 1, offline: 2 };
-    const rankDiff = rank[a.status] - rank[b.status];
-    if (rankDiff !== 0) {
-      return rankDiff;
+    const slaveDiff = a.sourceSlaveId - b.sourceSlaveId;
+    if (slaveDiff !== 0) {
+      return slaveDiff;
     }
+
     return a.name.localeCompare(b.name);
   });
 
@@ -45,7 +52,7 @@ export default function DeviceFleet({ devices }: Props) {
   const offlineCount = devices.filter((device) => device.status === "offline").length;
 
   return (
-    <section className="rounded-[28px] border border-white/60 bg-white/85 p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)]">
+    <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sky-700">
@@ -55,7 +62,7 @@ export default function DeviceFleet({ devices }: Props) {
             Live device status
           </h2>
         </div>
-        <div className="flex flex-wrap gap-2 text-xs text-slate-600">
+        <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-slate-600">
           <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-semibold text-emerald-700">
             {onlineCount} online
           </span>
@@ -65,6 +72,14 @@ export default function DeviceFleet({ devices }: Props) {
           <span className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 font-semibold text-rose-700">
             {offlineCount} offline
           </span>
+          <button
+            type="button"
+            onClick={() => onClearOffline?.()}
+            disabled={!offlineCount || clearingOffline}
+            className="cursor-pointer rounded-full border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {clearingOffline ? "Clearing..." : "Clear offline devices"}
+          </button>
         </div>
       </div>
 
@@ -72,11 +87,28 @@ export default function DeviceFleet({ devices }: Props) {
         {orderedDevices.map((device) => {
           const status = statusMeta[device.status];
           const StatusIcon = status.icon;
+          const metrics = [
+            { label: "AC Power", value: formatPower(device.acPower) },
+            { label: "DC Power", value: formatPower(device.dcPower) },
+            {
+              label: "AC Voltage / Current",
+              value: `${formatVoltage(device.acVoltage)} / ${formatCurrent(device.acCurrent)}`,
+            },
+            {
+              label: "DC Voltage / Current",
+              value: `${formatVoltage(device.dcVoltage)} / ${formatCurrent(device.dcCurrent)}`,
+            },
+            { label: "Daily Yield", value: formatEnergy(device.dailyYieldKwh) },
+            { label: "Last Avg Power", value: formatPower(device.lastPeriodAvgPower) },
+            { label: "Grid Exchange", value: formatPower(device.meterActivePower) },
+            { label: "Battery SOC", value: formatPercent(device.batterySoc) },
+            { label: "Battery Power", value: formatPower(device.batteryPower) },
+          ].filter((metric) => metric.value !== "N/A");
 
           return (
             <article
               key={device.deviceId}
-              className="rounded-[24px] border border-slate-200 bg-slate-50/80 p-5"
+              className="rounded-xl border border-slate-200 bg-slate-50/70 p-5 transition hover:bg-slate-50"
             >
               <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
                 <div className="space-y-3">
@@ -118,19 +150,16 @@ export default function DeviceFleet({ devices }: Props) {
               </div>
 
               <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                <Metric label="AC Power" value={formatPower(device.acPower)} />
-                <Metric label="DC Power" value={formatPower(device.dcPower)} />
-                <Metric label="AC Voltage / Current" value={`${formatVoltage(device.acVoltage)} / ${formatCurrent(device.acCurrent)}`} />
-                <Metric label="DC Voltage / Current" value={`${formatVoltage(device.dcVoltage)} / ${formatCurrent(device.dcCurrent)}`} />
-                <Metric label="Daily Yield" value={formatEnergy(device.dailyYieldKwh)} />
-                <Metric label="Last Avg Power" value={formatPower(device.lastPeriodAvgPower)} />
+                {metrics.map((metric) => (
+                  <Metric key={metric.label} label={metric.label} value={metric.value} />
+                ))}
               </div>
             </article>
           );
         })}
 
         {orderedDevices.length === 0 && (
-          <div className="rounded-[24px] border border-dashed border-slate-300 bg-slate-50/80 px-5 py-10 text-center text-slate-500">
+          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/80 px-5 py-10 text-center text-slate-500">
             No devices have reported telemetry yet.
           </div>
         )}
@@ -141,7 +170,7 @@ export default function DeviceFleet({ devices }: Props) {
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-white bg-white px-4 py-3">
+    <div className="rounded-lg border border-white bg-white px-4 py-3">
       <div className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
         {label}
       </div>
