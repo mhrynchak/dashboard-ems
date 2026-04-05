@@ -31,6 +31,19 @@ const statusMeta = {
 };
 
 export default function DeviceFleet({ devices }: Props) {
+  const orderedDevices = [...devices].sort((a, b) => {
+    const rank = { online: 0, warning: 1, offline: 2 };
+    const rankDiff = rank[a.status] - rank[b.status];
+    if (rankDiff !== 0) {
+      return rankDiff;
+    }
+    return a.name.localeCompare(b.name);
+  });
+
+  const onlineCount = devices.filter((device) => device.status === "online").length;
+  const warningCount = devices.filter((device) => device.status === "warning").length;
+  const offlineCount = devices.filter((device) => device.status === "offline").length;
+
   return (
     <section className="rounded-[28px] border border-white/60 bg-white/85 p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)]">
       <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
@@ -39,17 +52,24 @@ export default function DeviceFleet({ devices }: Props) {
             Device Fleet
           </p>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
-            Modbus endpoints, slave IDs, and live inverter state
+            Live device status
           </h2>
         </div>
-        <p className="max-w-xl text-sm text-slate-600">
-          This table is designed around the current driver contract, so every field
-          here can be posted directly by `modbus-cpp-app` without inventing extra EMS data.
-        </p>
+        <div className="flex flex-wrap gap-2 text-xs text-slate-600">
+          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-semibold text-emerald-700">
+            {onlineCount} online
+          </span>
+          <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 font-semibold text-amber-700">
+            {warningCount} warning
+          </span>
+          <span className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 font-semibold text-rose-700">
+            {offlineCount} offline
+          </span>
+        </div>
       </div>
 
       <div className="grid gap-4">
-        {devices.map((device) => {
+        {orderedDevices.map((device) => {
           const status = statusMeta[device.status];
           const StatusIcon = status.icon;
 
@@ -108,6 +128,12 @@ export default function DeviceFleet({ devices }: Props) {
             </article>
           );
         })}
+
+        {orderedDevices.length === 0 && (
+          <div className="rounded-[24px] border border-dashed border-slate-300 bg-slate-50/80 px-5 py-10 text-center text-slate-500">
+            No devices have reported telemetry yet.
+          </div>
+        )}
       </div>
     </section>
   );

@@ -24,9 +24,14 @@ If MongoDB is not configured, the app falls back to an in-memory seeded reposito
 ## Scripts
 
 ```bash
+# Install dependencies
 npm install
+
+# Run the development server
 npm run dev
 ```
+
+Open [http://localhost:3000](http://localhost:3000) in your browser to see the dashboard.
 
 ## Current Scope
 

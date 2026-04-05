@@ -36,71 +36,76 @@ export default function SiteHistoryChart({ history }: Props) {
             Site Trends
           </p>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
-            Production history aligned with the driver
+            Production history
           </h2>
         </div>
         <p className="max-w-xl text-sm text-slate-600">
-          The chart focuses on the telemetry the current driver can support well:
-          aggregated DC power, AC power, and daily yield progression.
+          Aggregated DC power, AC power, and daily yield over the recent operating window.
         </p>
       </div>
 
-      <div className="h-[360px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data}>
-            <defs>
-              <linearGradient id="acGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#0f766e" stopOpacity={0.45} />
-                <stop offset="100%" stopColor="#0f766e" stopOpacity={0.02} />
-              </linearGradient>
-              <linearGradient id="dcGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#1d4ed8" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="#1d4ed8" stopOpacity={0.02} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" />
-            <XAxis dataKey="label" stroke="#64748b" fontSize={12} />
-            <YAxis stroke="#64748b" fontSize={12} />
-            <Tooltip
-              contentStyle={{
-                borderRadius: 16,
-                borderColor: "#cbd5e1",
-                backgroundColor: "rgba(255,255,255,0.96)",
-              }}
-              formatter={(value: number, name: string) => {
-                if (name === "Daily Yield") {
-                  return [formatEnergy(value), name];
-                }
-                return [formatPower(value), name];
-              }}
-            />
-            <Area
-              type="monotone"
-              dataKey="totalDcPowerAvg"
-              name="DC Power"
-              stroke="#1d4ed8"
-              strokeWidth={2}
-              fill="url(#dcGradient)"
-            />
-            <Area
-              type="monotone"
-              dataKey="totalAcPowerAvg"
-              name="AC Power"
-              stroke="#0f766e"
-              strokeWidth={2}
-              fill="url(#acGradient)"
-            />
-            <Area
-              type="monotone"
-              dataKey="dailyYieldKwh"
-              name="Daily Yield"
-              stroke="#a855f7"
-              strokeWidth={2}
-              fillOpacity={0}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
+      {data.length > 0 ? (
+        <div className="h-[360px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={data}>
+              <defs>
+                <linearGradient id="acGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#0f766e" stopOpacity={0.45} />
+                  <stop offset="100%" stopColor="#0f766e" stopOpacity={0.02} />
+                </linearGradient>
+                <linearGradient id="dcGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#1d4ed8" stopOpacity={0.35} />
+                  <stop offset="100%" stopColor="#1d4ed8" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" />
+              <XAxis dataKey="label" stroke="#64748b" fontSize={12} />
+              <YAxis stroke="#64748b" fontSize={12} />
+              <Tooltip
+                contentStyle={{
+                  borderRadius: 16,
+                  borderColor: "#cbd5e1",
+                  backgroundColor: "rgba(255,255,255,0.96)",
+                }}
+                formatter={(value: number, name: string) => {
+                  if (name === "Daily Yield") {
+                    return [formatEnergy(value), name];
+                  }
+                  return [formatPower(value), name];
+                }}
+              />
+              <Area
+                type="monotone"
+                dataKey="totalDcPowerAvg"
+                name="DC Power"
+                stroke="#1d4ed8"
+                strokeWidth={2}
+                fill="url(#dcGradient)"
+              />
+              <Area
+                type="monotone"
+                dataKey="totalAcPowerAvg"
+                name="AC Power"
+                stroke="#0f766e"
+                strokeWidth={2}
+                fill="url(#acGradient)"
+              />
+              <Area
+                type="monotone"
+                dataKey="dailyYieldKwh"
+                name="Daily Yield"
+                stroke="#a855f7"
+                strokeWidth={2}
+                fillOpacity={0}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      ) : (
+        <div className="flex h-[360px] items-center justify-center rounded-[24px] border border-dashed border-slate-300 bg-slate-50/70 text-slate-500">
+          No production history is available yet.
+        </div>
+      )}
     </section>
   );
 }

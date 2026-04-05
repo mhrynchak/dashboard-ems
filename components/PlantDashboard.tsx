@@ -41,7 +41,7 @@ export default function PlantDashboard({ initialData }: Props) {
         <OverviewCards site={data.site} />
         <div className="grid gap-6 xl:grid-cols-[1.7fr_1fr]">
           <SiteHistoryChart history={data.history} />
-          <AlertPanel alerts={data.alerts} />
+          <AlertPanel alerts={data.alerts} totalOpenAlerts={data.site.alarmCount} />
         </div>
         <DeviceFleet devices={data.devices} />
         <DeferredModules site={data.site} />

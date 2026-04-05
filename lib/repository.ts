@@ -11,6 +11,8 @@ import {
 
 type MemoryStore = DashboardPayload;
 
+const TELEMETRY_STALE_MS = 60 * 1000;
+
 const globalStore = globalThis as typeof globalThis & {
   dashboardMemory?: MemoryStore;
 };
@@ -25,6 +27,123 @@ function getMemoryStore(): MemoryStore {
   }
 
   return globalStore.dashboardMemory;
+}
+
+function telemetryAgeMs(recordedAt: string, now = Date.now()): number {
+  const timestamp = new Date(recordedAt).getTime();
+  if (Number.isNaN(timestamp)) {
+    return Number.POSITIVE_INFINITY;
+  }
+
+  return Math.max(0, now - timestamp);
+}
+
+function isTelemetryStale(recordedAt: string, now = Date.now()): boolean {
+  return telemetryAgeMs(recordedAt, now) >= TELEMETRY_STALE_MS;
+}
+
+function ageLabel(recordedAt: string, now = Date.now()): string {
+  const ageMs = telemetryAgeMs(recordedAt, now);
+  const minutes = Math.max(1, Math.floor(ageMs / 60000));
+  return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+}
+
+function withFreshnessFallback(
+  site: SiteSnapshot,
+  devices: DeviceSnapshot[],
+  alerts: AlertRecord[]
+): DashboardPayload {
+  const now = Date.now();
+  const openAlerts = alerts.filter((alert) => alert.state === "open");
+
+  const derivedDevices = devices.map((device) =>
+    isTelemetryStale(device.recordedAt, now)
+      ? {
+          ...device,
+          status: "offline" as const,
+        }
+      : device
+  );
+
+  const syntheticAlerts: AlertRecord[] = [];
+
+  for (const device of derivedDevices) {
+    if (!isTelemetryStale(device.recordedAt, now)) {
+      continue;
+    }
+
+    const hasExistingTelemetryAlert = openAlerts.some(
+      (alert) =>
+        alert.deviceId === device.deviceId &&
+        (alert.type === "telemetry_stale" || alert.type === "telemetry_offline")
+    );
+
+    if (hasExistingTelemetryAlert) {
+      continue;
+    }
+
+    syntheticAlerts.push({
+      id: `dashboard-stale-${device.deviceId}`,
+      plantId: device.plantId,
+      severity: "critical",
+      state: "open",
+      type: "telemetry_stale",
+      message: `${device.name} has not reported telemetry for ${ageLabel(device.recordedAt, now)}.`,
+      deviceId: device.deviceId,
+      triggeredAt: device.recordedAt,
+    });
+  }
+
+  if (isTelemetryStale(site.recordedAt, now)) {
+    const hasPlantTelemetryAlert = openAlerts.some(
+      (alert) => !alert.deviceId && alert.type === "telemetry_stale"
+    );
+
+    if (!hasPlantTelemetryAlert) {
+      syntheticAlerts.push({
+        id: `dashboard-stale-plant-${site.plantId}`,
+        plantId: site.plantId,
+        severity: "critical",
+        state: "open",
+        type: "telemetry_stale",
+        message: `Plant telemetry has not been updated for ${ageLabel(site.recordedAt, now)}.`,
+        triggeredAt: site.recordedAt,
+      });
+    }
+  }
+
+  const mergedOpenAlerts = [...openAlerts, ...syntheticAlerts].sort((a, b) =>
+    b.triggeredAt.localeCompare(a.triggeredAt)
+  );
+  const visibleAlerts = mergedOpenAlerts.slice(0, 8);
+
+  const activeDevices = derivedDevices.filter(
+    (device) => device.status === "online" || device.status === "warning"
+  ).length;
+  const totalDevices = derivedDevices.length || site.totalDevices;
+  const siteIsStale = isTelemetryStale(site.recordedAt, now);
+
+  const derivedSite: SiteSnapshot = {
+    ...site,
+    totalAcPower: siteIsStale ? 0 : site.totalAcPower,
+    totalDcPower: siteIsStale ? 0 : site.totalDcPower,
+    avgDcVoltage: siteIsStale ? null : site.avgDcVoltage,
+    avgAcVoltage: siteIsStale ? null : site.avgAcVoltage,
+    totalAcCurrent: siteIsStale ? null : site.totalAcCurrent,
+    efficiency: siteIsStale ? null : site.efficiency,
+    activeDevices,
+    totalDevices,
+    alarmCount: siteIsStale
+      ? mergedOpenAlerts.length
+      : Math.max(site.alarmCount, mergedOpenAlerts.length),
+  };
+
+  return {
+    site: derivedSite,
+    devices: derivedDevices,
+    history: [],
+    alerts: visibleAlerts,
+  };
 }
 
 async function withDatabase<T>(
@@ -54,7 +173,7 @@ export async function getDashboardPayload(
         .collection<DeviceSnapshot>("device_latest")
         .find({ plantId })
         .project<DeviceSnapshot>({ _id: 0 })
-        .sort({ name: 1 })
+        .sort({ status: 1, name: 1 })
         .toArray();
 
       const history = await db
@@ -67,31 +186,34 @@ export async function getDashboardPayload(
 
       const alerts = await db
         .collection<AlertRecord>("alerts")
-        .find({ plantId })
+        .find({ plantId, state: "open" })
         .project<AlertRecord>({ _id: 0 })
         .sort({ triggeredAt: -1 })
-        .limit(20)
+        .limit(8)
         .toArray();
 
       const orderedHistory = [...history].reverse();
+      const derived = withFreshnessFallback(site, devices, alerts);
 
       return {
-        site,
-        devices: devices.length ? devices : seedDashboardPayload.devices,
+        ...derived,
         history: orderedHistory.length ? orderedHistory : seedDashboardPayload.history,
-        alerts: alerts.length ? alerts : seedDashboardPayload.alerts,
       };
     },
     () => {
       const store = getMemoryStore();
+      const derived = withFreshnessFallback(
+        store.site,
+        [...store.devices].sort((a, b) => a.name.localeCompare(b.name)),
+        [...store.alerts]
+          .filter((alert) => alert.state === "open")
+          .sort((a, b) => b.triggeredAt.localeCompare(a.triggeredAt))
+      );
+
       return {
-        site: store.site,
-        devices: [...store.devices].sort((a, b) => a.name.localeCompare(b.name)),
+        ...derived,
         history: [...store.history].sort((a, b) =>
           a.bucketStart.localeCompare(b.bucketStart)
-        ),
-        alerts: [...store.alerts].sort((a, b) =>
-          b.triggeredAt.localeCompare(a.triggeredAt)
         ),
       };
     }

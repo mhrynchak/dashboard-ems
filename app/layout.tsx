@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Dashboard New | Plant Monitoring",
+  title: "EMS Dashboard",
   description:
-    "A rebuilt Next.js + MongoDB dashboard aligned with modbus-cpp-app plant monitoring and ready for future EMS modules.",
+    "Plant monitoring dashboard for production, equipment health, telemetry trends, and energy services readiness.",
 };
 
 export default function RootLayout({
