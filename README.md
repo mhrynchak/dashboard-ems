@@ -47,3 +47,19 @@ Open [http://localhost:3000](http://localhost:3000) in your browser to see the d
 - `POST /api/devices`
 - `POST /api/site-history`
 - `POST /api/alerts`
+
+## Docker Deploy
+
+For image-based deployment, use the root-level compose file:
+
+```bash
+cp .env.deploy.example .env.deploy
+docker compose --env-file .env.deploy -f docker-compose.deploy.yml pull
+docker compose --env-file .env.deploy -f docker-compose.deploy.yml up -d
+```
+
+Expected images:
+
+- `${REGISTRY}/${IMAGE_NAMESPACE}/ems-dashboard:${IMAGE_TAG}`
+- `${REGISTRY}/${IMAGE_NAMESPACE}/ems-driver:${IMAGE_TAG}`
+- `${REGISTRY}/${IMAGE_NAMESPACE}/ems-inverter-sim:${IMAGE_TAG}`
