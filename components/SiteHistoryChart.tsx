@@ -9,6 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import type { NameType, ValueType } from "recharts/types/component/DefaultTooltipContent";
 import { SiteHistoryPoint } from "@/lib/types";
 import { formatEnergy, formatPower } from "@/lib/utils";
 
@@ -24,6 +25,18 @@ const chartData = (history: SiteHistoryPoint[]) =>
       minute: "2-digit",
     }),
   }));
+
+const formatTooltipValue = (value: ValueType | undefined, name: NameType | undefined) => {
+  if (typeof value === "number") {
+    return name === "Daily Yield" ? formatEnergy(value) : formatPower(value);
+  }
+
+  if (Array.isArray(value)) {
+    return value.join(", ");
+  }
+
+  return value == null ? "" : String(value);
+};
 
 export default function SiteHistoryChart({ history }: Props) {
   const data = chartData(history);
@@ -67,12 +80,9 @@ export default function SiteHistoryChart({ history }: Props) {
                   borderColor: "#cbd5e1",
                   backgroundColor: "rgba(255,255,255,0.96)",
                 }}
-                formatter={(value: number, name: string) => {
-                  if (name === "Daily Yield") {
-                    return [formatEnergy(value), name];
-                  }
-                  return [formatPower(value), name];
-                }}
+                formatter={(value: ValueType | undefined, name: NameType | undefined) =>
+                  formatTooltipValue(value, name)
+                }
               />
               <Area
                 type="monotone"

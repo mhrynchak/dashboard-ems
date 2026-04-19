@@ -11,9 +11,6 @@ const now = new Date();
 const hoursAgo = (value: number) =>
   new Date(now.getTime() - value * 60 * 60 * 1000).toISOString();
 
-const minutesAgo = (value: number) =>
-  new Date(now.getTime() - value * 60 * 1000).toISOString();
-
 const plantId = "kyiv-oblast-plant";
 
 export const seedSiteSnapshot: SiteSnapshot = {
