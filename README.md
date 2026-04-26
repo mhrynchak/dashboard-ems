@@ -62,4 +62,4 @@ Expected images:
 
 - `${REGISTRY}/${IMAGE_NAMESPACE}/ems-dashboard:${IMAGE_TAG}`
 - `${REGISTRY}/${IMAGE_NAMESPACE}/ems-driver:${IMAGE_TAG}`
-- `${REGISTRY}/${IMAGE_NAMESPACE}/ems-inverter-sim:${IMAGE_TAG}`
+- `${REGISTRY}/${IMAGE_NAMESPACE}/ems-simulator:${IMAGE_TAG}`

@@ -172,27 +172,73 @@ async function withDatabase<T>(
   return action(db);
 }
 
+async function resolvePlantId(
+  db: Db,
+  requestedPlantId: string
+): Promise<string> {
+  const requestedSite = await db
+    .collection<SiteSnapshot>("site_latest")
+    .findOne({ plantId: requestedPlantId }, { projection: { _id: 0, plantId: 1 } });
+
+  if (requestedSite?.plantId) {
+    return requestedPlantId;
+  }
+
+  const requestedDevice = await db
+    .collection<DeviceSnapshot>("device_latest")
+    .findOne({ plantId: requestedPlantId }, { projection: { _id: 0, plantId: 1 } });
+
+  if (requestedDevice?.plantId) {
+    return requestedPlantId;
+  }
+
+  const latestSite = await db
+    .collection<SiteSnapshot>("site_latest")
+    .find({}, { projection: { _id: 0, plantId: 1, recordedAt: 1 } })
+    .sort({ recordedAt: -1 })
+    .limit(1)
+    .next();
+
+  if (latestSite?.plantId) {
+    return latestSite.plantId;
+  }
+
+  const latestDevice = await db
+    .collection<DeviceSnapshot>("device_latest")
+    .find({}, { projection: { _id: 0, plantId: 1, recordedAt: 1 } })
+    .sort({ recordedAt: -1 })
+    .limit(1)
+    .next();
+
+  if (latestDevice?.plantId) {
+    return latestDevice.plantId;
+  }
+
+  return requestedPlantId;
+}
+
 export async function getDashboardPayload(
   plantId = seedDashboardPayload.site.plantId
 ): Promise<DashboardPayload> {
   return withDatabase(
     async (db) => {
+      const resolvedPlantId = await resolvePlantId(db, plantId);
       const site =
         ((await db
           .collection<SiteSnapshot>("site_latest")
-          .findOne({ plantId }, { projection: { _id: 0 } })) ??
+          .findOne({ plantId: resolvedPlantId }, { projection: { _id: 0 } })) ??
           seedDashboardPayload.site) as SiteSnapshot;
 
       const devices = await db
         .collection<DeviceSnapshot>("device_latest")
-        .find({ plantId })
+        .find({ plantId: resolvedPlantId })
         .project<DeviceSnapshot>({ _id: 0 })
         .sort({ status: 1, name: 1 })
         .toArray();
 
       const history = await db
         .collection<SiteHistoryPoint>("site_history")
-        .find({ plantId })
+        .find({ plantId: resolvedPlantId })
         .project<SiteHistoryPoint>({ _id: 0 })
         .sort({ bucketStart: -1 })
         .limit(96)
@@ -200,7 +246,7 @@ export async function getDashboardPayload(
 
       const alerts = await db
         .collection<AlertRecord>("alerts")
-        .find({ plantId, state: "open" })
+        .find({ plantId: resolvedPlantId, state: "open" })
         .project<AlertRecord>({ _id: 0 })
         .sort({ triggeredAt: -1 })
         .limit(8)
